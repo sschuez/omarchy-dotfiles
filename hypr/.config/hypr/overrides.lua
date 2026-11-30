@@ -147,11 +147,24 @@ o.window("org.omarchy.brainfm", { tag = "+floating-window" })
 -- Find an app's class with: hyprctl clients
 local app_slots = {
 	{ 1, { "chrome%-app%.hey%.com__.*" } }, -- HEY
-	{ 2, { "chrome%-chalet%.do__.*" } }, -- Chalet
+	-- Chalet and Chalet Chat: installed from Chrome as apps, so their classes
+	-- are the apps' IDs.
+	{
+		2,
+		{
+			"chrome%-chalet%.do__.*",
+			"chrome%-jhpeghldeelpedeckajfebmdlpcnnnii%-.*", -- Chalet
+			"chrome%-boogdgeclhkejejclojnoijomlnkbebf%-.*", -- Chalet Chat
+		},
+	},
 	{ 3, { "chromium", "google%-chrome", "brave%-browser", "firefox" } }, -- Browser
-	-- Terminals, including tmux and Herdr (they run inside one). Omarchy's own
-	-- terminal windows (org.omarchy.*, TUI.*) don't match and stay where they open.
-	{ 4, { "Alacritty", "kitty", "com%.mitchellh%.ghostty", "foot", "org%.codeberg%.dnkl%.foot" } },
+	-- Terminals, including tmux and Herdr. Omarchy's Herdr launcher gives its
+	-- window a class of its own (org.omarchy.herdr); its other terminal windows
+	-- (org.omarchy.*, TUI.*) don't match and stay where they open.
+	{
+		4,
+		{ "Alacritty", "kitty", "com%.mitchellh%.ghostty", "foot", "org%.codeberg%.dnkl%.foot", "org%.omarchy%.herdr" },
+	},
 	{
 		5,
 		{
@@ -162,7 +175,9 @@ local app_slots = {
 		},
 	}, -- WhatsApp, AppSignal, Signal
 	{ 6, { "com%.anthropic%.Claude" } }, -- Claude Desktop
-	{ 7, { "org%.gnome%.Nautilus" } }, -- Files
+	-- Omarchy's Files (folio) since 4.6. Its Open/Save dialogs (folio-chooser)
+	-- and previews (folio-preview) are classes of their own and stay put.
+	{ 7, { "folio", "org%.gnome%.Nautilus" } }, -- Files
 }
 
 local function slot_for(class)

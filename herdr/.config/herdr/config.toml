@@ -183,3 +183,8 @@ delivery = "system"
 
 [ui.sound]
 enabled = false
+
+# Omarchy turns this off by migration, but skips a symlinked config: pacman
+# updates herdr, so its own update check only nags.
+[update]
+version_check = false
