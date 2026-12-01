@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "id": "stephen.trackpad",
+  "name": "Trackpad",
+  "version": "1.0.0",
+  "author": "workingtitle, adapted by stephen",
+  "license": "MIT",
+  "description": "Trackpad speed and macOS-style gestures: pointer and scroll speed, 1:1 workspace swipes, Mission Control with live previews on swipe up, a swipe through the bar's popups, pinch to fullscreen, and Shift + swipe to carry windows between workspaces. Adapted from Swipe Control.",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Trackpad",
+    "description": "Trackpad speed and gestures, Mission Control and bar popup navigation, with a settings popup",
+    "category": "Desktop",
+    "allowMultiple": false,
+    "defaultSection": "right",
+    "defaults": {
+      "pointerSpeed": 5,
+      "scrollSpeed": 5,
+      "workspaceSwipe": true,
+      "stopAtLastWorkspace": true,
+      "swipeUpExpose": true,
+      "swipeDownPanels": true,
+      "startPanel": "last",
+      "windowSwipe": true,
+      "resizeOnEdges": true,
+      "shortSwipe": true,
+      "pinchFullscreen": true,
+      "pinchMaximize": false
+    },
+    "schema": [
+      {
+        "key": "pointerSpeed",
+        "type": "integer",
+        "label": "Pointer speed, 1 (slow) to 10 (fast)",
+        "defaultValue": 5
+      },
+      {
+        "key": "scrollSpeed",
+        "type": "integer",
+        "label": "Scroll speed, 1 (slow) to 10 (fast)",
+        "defaultValue": 5
+      },
+      {
+        "key": "workspaceSwipe",
+        "type": "boolean",
+        "label": "Swipe between workspaces",
+        "defaultValue": true
+      },
+      {
+        "key": "shortSwipe",
+        "type": "boolean",
+        "label": "A short swipe is enough to switch workspaces, as on macOS",
+        "defaultValue": true
+      },
+      {
+        "key": "stopAtLastWorkspace",
+        "type": "boolean",
+        "label": "Stop at the last workspace",
+        "defaultValue": true
+      },
+      {
+        "key": "swipeUpExpose",
+        "type": "boolean",
+        "label": "Swipe up opens Mission Control",
+        "defaultValue": true
+      },
+      {
+        "key": "swipeDownPanels",
+        "type": "boolean",
+        "label": "Swipe down opens bar popups",
+        "defaultValue": true
+      },
+      {
+        "key": "startPanel",
+        "type": "string",
+        "label": "Popup to open: last or first",
+        "defaultValue": "last"
+      },
+      {
+        "key": "windowSwipe",
+        "type": "boolean",
+        "label": "Shift + swipe moves the focused window to the next workspace",
+        "defaultValue": true
+      },
+      {
+        "key": "resizeOnEdges",
+        "type": "boolean",
+        "label": "Resize windows by dragging their edges and corners",
+        "defaultValue": true
+      },
+      {
+        "key": "pinchFullscreen",
+        "type": "boolean",
+        "label": "Spread fingers to go fullscreen, pinch to come back",
+        "defaultValue": true
+      },
+      {
+        "key": "pinchMaximize",
+        "type": "boolean",
+        "label": "Spread maximizes (bar stays) instead of true fullscreen",
+        "defaultValue": false
+      }
+    ]
+  }
+}

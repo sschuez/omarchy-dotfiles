@@ -272,3 +272,30 @@ o.bind("SUPER + U", "Switch to workspace 3 (browser)", o.workspaces.focus(3))
 o.bind("SUPER + SHIFT + U", "Move window to workspace 3 (browser)", o.workspaces.move_window(3))
 o.rebind("SUPER + I", "Switch to workspace 4 (terminals)", o.workspaces.focus(4))
 o.rebind("SUPER + SHIFT + I", "Move window to workspace 4 (terminals)", o.workspaces.move_window(4))
+
+-- Trackpad: three-finger drag, in place of the double-tap-and-drag it makes
+-- redundant. A setting under input.touchpad reaches touchpads only, so a
+-- mouse, or a desktop without a touchpad, is left alone.
+hl.config({
+	input = {
+		touchpad = {
+			drag_3fg = 1,
+			tap_and_drag = false,
+		},
+	},
+})
+
+-- The rest of the trackpad is my Trackpad shell plugin (stephen.trackpad, the
+-- trackpad package here): pointer and scroll speed from its sliders, and
+-- four-finger gestures, three being taken by the drag above. This is its
+-- Hyprland half. The package is only linked on a machine with a touchpad
+-- (install-dotfiles.sh in omarchy-supplement), so elsewhere there is nothing
+-- to load. Kept last in this file: an error in the plugin stops the file here
+-- and shows in Hyprland's error banner, with everything above already set.
+local TRACKPAD_PLUGIN = os.getenv("HOME") .. "/.config/omarchy/plugins/stephen.trackpad/gestures.lua"
+
+local trackpad_plugin = io.open(TRACKPAD_PLUGIN)
+if trackpad_plugin then
+	trackpad_plugin:close()
+	dofile(TRACKPAD_PLUGIN)
+end

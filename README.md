@@ -28,9 +28,10 @@ such folder links.
 | Package | Files in `~` | What | Loaded by |
 |---|---|---|---|
 | `bash` | `.config/bash/aliases` | Aliases and functions: Bundler, tools, Docker Compose (`dcr` starts Selenium for system tests), `tunnel [port]` (ngrok on dev.submissio.ch, port 3000 by default). Last, the shell hook of my Herdr tabs plugin: it renames the tab when a command starts or ends (does nothing outside Herdr) | Include line in `~/.bashrc` |
-| `hypr` | `.config/hypr/overrides.lua` | Apple Studio Display at 2.5x, Caps Lock as Ctrl, window rounding, `Super+[` / `Super+]` previous/next workspace, `Super+U` / `Super+I` browser/terminal workspace (Shift moves the window there), `Alt+[` / `Alt+]` previous/next browser tab, the keys for Window Overview (`Super+E`, `Super+Tab`), `Super+B` for the Brain.fm panel, apps on fixed workspaces (1 HEY, 2 Chalet and Chalet Chat, 3 browser, 4 terminals and Herdr, 5 WhatsApp/AppSignal/Signal, 6 Claude, 7 Files) on whichever screen has focus, workspaces that keep their number when a screen is unplugged or the lid closes | Include line in `~/.config/hypr/hyprland.lua` |
+| `hypr` | `.config/hypr/overrides.lua` | Apple Studio Display at 2.5x, Caps Lock as Ctrl, window rounding, `Super+[` / `Super+]` previous/next workspace, `Super+U` / `Super+I` browser/terminal workspace (Shift moves the window there), `Alt+[` / `Alt+]` previous/next browser tab, the keys for Window Overview (`Super+E`, `Super+Tab`), `Super+B` for the Brain.fm panel, apps on fixed workspaces (1 HEY, 2 Chalet and Chalet Chat, 3 browser, 4 terminals and Herdr, 5 WhatsApp/AppSignal/Signal, 6 Claude, 7 Files) on whichever screen has focus, workspaces that keep their number when a screen is unplugged or the lid closes, three-finger drag on the trackpad, and the loader for the Trackpad plugin's Hyprland half (see `trackpad`) | Include line in `~/.config/hypr/hyprland.lua` |
 | `omarchy` | `.config/omarchy/keyboard-layouts` | US International keyboard (`"` then `a` = ä) | Omarchy's Hyprland config. fcitx5 is matched by `install-keyboard.sh` in omarchy-supplement. |
 | | `.config/omarchy/plugins/stephen.workspaces/` | Clone of Omarchy's workspaces bar widget that shows all ten workspaces, not the first five | Omarchy shell (enabled by `install-overrides.sh`) |
+| `trackpad` | `.config/omarchy/plugins/stephen.trackpad/` | My Trackpad panel in the bar: pointer and scroll speed as sliders, and four-finger gestures (workspace swipes that follow the fingers, Mission Control on a swipe up, a swipe down through the bar's popups, spread for fullscreen). A copy of the Swipe Control plugin, changed (see below) | Omarchy shell (enabled by `install-overrides.sh`); its `gestures.lua` by the Hyprland overrides. Linked only on a machine with a touchpad |
 | `xcompose` | `.config/xcompose/dead-keys` | Windows-style dead keys: they combine with vowels only (plus ç, ñ), so `I'm`, `"hello"` and `''` type as-is | Include line in `~/.XCompose` |
 | `tmux` | `.config/tmux/overrides.conf` | Vim-style navigation: `Ctrl+h/j/k/l` across panes and Neovim splits, `Alt+Shift+H/L` and `Alt+[` / `Alt+]` windows, `prefix h/j/k/l` panes, `prefix X` kill window, `prefix \|` / `prefix -` splits | Include line in `~/.config/tmux/tmux.conf` |
 | `nvim` | `.config/nvim/lazyvim.json` | LazyVim extras (owned outright, see below) | LazyVim |
@@ -87,6 +88,30 @@ omarchy-supplement's `install-overrides.sh` installs it with
 it to `~/Code/omarchy/window-overview`, link
 `~/.config/omarchy/plugins/io.github.sschuez.window-overview` to that folder,
 and run `omarchy restart shell` after each change.
+
+## Trackpad
+
+The trackpad icon in the bar opens my Trackpad panel: **Pointer speed** and
+**Scroll speed** sliders, and the gestures, on four fingers because
+three-finger drag (in `hypr/.config/hypr/overrides.lua`) takes three-finger
+swipes. It is a copy of workingtitle's
+[Swipe Control](https://github.com/workingtitle/omarchy-swipe-control) (MIT),
+kept here as the `trackpad` package so I can change it; its own `README.md`
+lists what I changed and how its parts fit together. It no longer gets the
+author's updates.
+
+The sliders' values are kept per machine, in `~/.config/omarchy/shell.json`: the
+right speed depends on the trackpad. A new machine starts from the defaults
+in the plugin (`manifest.json`, `Panel.qml`, `gestures.lua`): 5 of 10 for
+both, which is what suits the MacBook Air's trackpad. Scroll speed also sets
+the terminals, which Omarchy otherwise keeps at a fixed speed of their own.
+Pointer speed scales a macOS-style acceleration curve that goes on Apple's
+trackpads only; another maker's touchpad keeps libinput's curve.
+
+omarchy-supplement's `install-dotfiles.sh` links the package only on a machine
+with a touchpad, and `install-overrides.sh` enables the plugin where it's
+linked. After editing it: `omarchy restart shell` for the QML, `hyprctl reload`
+for `gestures.lua`.
 
 ## Claude Code mods
 
