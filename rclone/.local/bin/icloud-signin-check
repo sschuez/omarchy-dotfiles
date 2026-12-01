@@ -21,7 +21,10 @@
 # the mount is left alone. If an rclone update changes those words, a sign-in
 # that has run out shows as errors in the folder again, with no notification.
 
-SIGN_IN="$HOME/Code/omarchy-supplement/install-icloud-drive.sh"
+# This file is linked into ~/.local/bin from omarchy-dotfiles; omarchy-supplement
+# sits next to that repo (~/Code/omarchy/dotfiles and ~/Code/omarchy/supplement).
+SETUP_DIR="$(cd "$(dirname "$(realpath "$0")")/../../../.." && pwd)"
+SIGN_IN="$SETUP_DIR/supplement/install-icloud-drive.sh"
 
 # One attempt, no retries: this runs before every mount and every hour.
 if error=$(rclone lsd icloud: --max-depth 1 --retries 1 --low-level-retries 1 2>&1 >/dev/null) ||

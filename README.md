@@ -17,7 +17,7 @@ tmux/.config/tmux/overrides.conf   →   ~/.config/tmux/overrides.conf (symlink)
 ```
 
 `stow -t ~ tmux` creates the symlink and `stow -t ~ -D tmux` removes it. The
-`-t ~` matters, because this repo lives in `~/Code`, not in `~`.
+`-t ~` matters, because this repo lives in `~/Code/omarchy`, not in `~`.
 
 If the target folder doesn't exist yet, Stow links the whole folder instead of
 the file. `~/.config/bash`, `~/.config/xcompose` and `~/.config/clouds` are
@@ -64,7 +64,7 @@ here.
 | Hyprland | `hyprctl reload && hyprctl configerrors` |
 | Shell plugins | `omarchy restart shell` (the shell doesn't notice edits made through the symlinks) |
 | Window Overview | Lives in its own repo, see below |
-| Keyboard layout | `hyprctl reload`, then `~/Code/omarchy-supplement/install-keyboard.sh` |
+| Keyboard layout | `hyprctl reload`, then `~/Code/omarchy/supplement/install-keyboard.sh` |
 | XCompose | Edit the rules in `xcompose/.config/xcompose/generate-dead-keys`, run it, then `omarchy restart xcompose` |
 | tmux | `prefix q` |
 | Google Drive mount | `systemctl --user daemon-reload && systemctl --user restart rclone-gdrive` |
@@ -84,7 +84,7 @@ its keys are here, in `hypr/.config/hypr/overrides.lua`.
 omarchy-supplement's `install-overrides.sh` installs it with
 `omarchy plugin add`; update it with
 `omarchy plugin update io.github.sschuez.window-overview`. To work on it, clone
-it to `~/Code/omarchy-window-overview`, link
+it to `~/Code/omarchy/window-overview`, link
 `~/.config/omarchy/plugins/io.github.sschuez.window-overview` to that folder,
 and run `omarchy restart shell` after each change.
 
@@ -99,7 +99,7 @@ Claude Code itself.
 | `context-bar` | `/context-bar` (or `/cb`) shows or hides the context window as a stacked bar above the prompt, a colour per category as `/context` draws them, with a legend. Follows along live: updated after each tool call, turn, compaction and `/clear`; on or off stays across sessions |
 
 omarchy-supplement's `install-overrides.sh` installs each with
-`claude plugin install <mod> --marketplace ~/Code/omarchy-dotfiles/claude-mods`.
+`claude plugin install <mod> --marketplace ~/Code/omarchy/dotfiles/claude-mods`.
 Claude Code reads a mod from this folder, not a copy, so after an edit run
 `/reload-plugins`. Check one with `claude plugin validate claude-mods/<mod>`
 and `claude plugin test claude-mods/<mod>`. A new mod goes in
@@ -111,7 +111,7 @@ and `claude plugin test claude-mods/<mod>`. A new mod goes in
 `Super+B` opens Brain.fm in the bar: my player for it, kept in a repo of its
 own (private). Only its key and the window rule for its terminal player are
 here, in `hypr/.config/hypr/overrides.lua`. omarchy-supplement's
-`install-brainfm.sh` clones it to `~/Code/brainfm-tui` and runs its installer
+`install-brainfm.sh` clones it to `~/Code/omarchy/brainfm-tui` and runs its installer
 with `--no-keybind`, so nothing is added to Omarchy's `bindings.lua`. To
 update it, pull there and run `./install.sh --no-keybind`.
 
