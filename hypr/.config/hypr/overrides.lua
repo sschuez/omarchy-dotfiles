@@ -45,25 +45,40 @@ end
 o.bind("SUPER + BRACKETLEFT", "Previous workspace", cycle_workspace(-1))
 o.bind("SUPER + BRACKETRIGHT", "Next workspace", cycle_workspace(1))
 
--- Alt+[ / Alt+] for previous/next browser tab: sends Ctrl+PgUp/PgDn, but only
--- when a browser is focused. Non-consuming, so terminals and Neovim still get
--- Alt+[ themselves. Down and up are sent separately, as in Omarchy's clipboard
--- bindings, so the synthetic key doesn't get stuck repeating.
+-- Alt+[ / Alt+] for previous/next browser tab: sends Ctrl+PgUp/PgDn. The binds
+-- are switched on only while a browser has focus, and they swallow the key
+-- there: a non-consuming bind let Alt+[ through to the browser after the
+-- switch, which typed "[" into a text field on the tab it had just switched
+-- to. Everywhere else they're off, so terminals and Neovim get Alt+[ untouched.
+-- (Omarchy toggles its screenshot selection keys the same way, utilities.lua.)
+-- Down and up are sent separately, as in Omarchy's clipboard bindings, so the
+-- synthetic key doesn't get stuck repeating.
 local browsers = { chromium = true, ["google-chrome"] = true, ["brave-browser"] = true, firefox = true }
 local function browser_shortcut(mods, key)
 	return function()
-		local window = hl.get_active_window()
-		if not (window and browsers[window.class]) then
-			return
-		end
 		hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "down" }))
 		hl.timer(function()
 			hl.dispatch(hl.dsp.send_key_state({ mods = mods, key = key, state = "up" }))
 		end, { timeout = 50, type = "oneshot" })
 	end
 end
-o.bind("ALT + BRACKETLEFT", "Previous browser tab", browser_shortcut("CTRL", "Page_Up"), { non_consuming = true })
-o.bind("ALT + BRACKETRIGHT", "Next browser tab", browser_shortcut("CTRL", "Page_Down"), { non_consuming = true })
+local tab_binds = {
+	hl.bind("ALT + BRACKETLEFT", browser_shortcut("CTRL", "Page_Up"), { description = "Previous browser tab" }),
+	hl.bind("ALT + BRACKETRIGHT", browser_shortcut("CTRL", "Page_Down"), { description = "Next browser tab" }),
+}
+local function sync_tab_binds()
+	local window = hl.get_active_window()
+	local enabled = (window and browsers[window.class]) and true or false
+	for _, keybind in ipairs(tab_binds) do
+		-- An unbind of the chord expires the handle (see utilities.lua).
+		if tostring(keybind) ~= "HL.Keybind(expired)" then
+			keybind:set_enabled(enabled)
+		end
+	end
+end
+hl.on("window.active", sync_tab_binds)
+hl.on("window.class", sync_tab_binds)
+sync_tab_binds()
 
 -- Window Overview, my shell plugin (github.com/sschuez/omarchy-window-overview,
 -- installed by omarchy-supplement): every window as a live thumbnail, type to
