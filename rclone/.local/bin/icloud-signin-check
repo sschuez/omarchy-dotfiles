@@ -23,8 +23,8 @@
 
 # This file is linked into ~/.local/bin from omarchy-dotfiles; omarchy-supplement
 # sits next to that repo (~/Code/omarchy/dotfiles and ~/Code/omarchy/supplement).
-SETUP_DIR="$(cd "$(dirname "$(realpath "$0")")/../../../.." && pwd)"
-SIGN_IN="$SETUP_DIR/supplement/install-icloud-drive.sh"
+# If it isn't there, the notification names the script instead of running it.
+SIGN_IN="$(realpath -m "$(dirname "$(realpath "$0")")/../../../../supplement/install-icloud-drive.sh")"
 
 # One attempt, no retries: this runs before every mount and every hour.
 if error=$(rclone lsd icloud: --max-depth 1 --retries 1 --low-level-retries 1 2>&1 >/dev/null) ||
@@ -38,8 +38,13 @@ if [ "$1" != -q ]; then
   gdbus wait --session --timeout 60 org.freedesktop.Notifications
   # --exec: the shell runs it on a click, in Omarchy's floating terminal. It
   # takes the rest of the line, so it comes last.
-  omarchy-notification-send --urgency critical \
-    "iCloud Drive" "The Apple sign-in has run out. Click to sign in again." \
-    --exec omarchy-launch-floating-terminal-with-presentation "$SIGN_IN"
+  if [ -x "$SIGN_IN" ]; then
+    omarchy-notification-send --urgency critical \
+      "iCloud Drive" "The Apple sign-in has run out. Click to sign in again." \
+      --exec omarchy-launch-floating-terminal-with-presentation "$SIGN_IN"
+  else
+    omarchy-notification-send --urgency critical \
+      "iCloud Drive" "The Apple sign-in has run out. Run install-icloud-drive.sh from omarchy-supplement to sign in again."
+  fi
 fi
 exit 1
