@@ -1,16 +1,18 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register } from 'claude-code'
 
-import type { Reading, Segment } from '../types'
+import type { Reading, Segment, Step } from '../types'
 
 // /context-bar: the context window as one stacked bar above the prompt, a
-// colour per category as /context draws them, and a legend under it.
-// Whether it's shown is kept in $.store, so it stays on across sessions.
+// colour per category as /context draws them, and a legend under it. The
+// bar's row ends with the model and its effort. Whether it's shown is kept
+// in $.store, so it stays on across sessions.
 
 const isShown = atom({ plugin: 'context-bar', key: 'isShown' } as const, false)
 const reading = atom({ plugin: 'context-bar', key: 'reading' } as const, null, {
-  shape: 'reading-1',
+  shape: 'reading-2',
 })
+const step = atom({ plugin: 'context-bar', key: 'step' } as const, null, { shape: 'step-1' })
 
 const SHOWN_KEY = 'isShown'
 
@@ -24,6 +26,43 @@ const level = (percent: number) => (percent < 60 ? 'success' : percent < 85 ? 'w
 
 const LEAD = '◆ context  '
 const BAR_MAX = 72
+// Below this many cells the bar keeps the room and the model steps aside.
+const BAR_MIN_WITH_MODEL = 16
+
+// Effort as five pips, one lit per level: •••·· for high. Text glyphs, so
+// they sit on the line the letters do; block elements (▁▂▃) hang low.
+const LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
+const LIT = '•'
+const UNLIT = '·'
+const asLevel = (value: unknown) =>
+  LEVELS.find(level => level === value)
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null
+
+// `claude-opus-5-5` → `Opus 5.5`, for a model the engine has no name for.
+const pretty = (id: string) => {
+  const m = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(\[1m\])?$/i.exec(id)
+  if (!m?.[1]) return id
+  const family = m[1].charAt(0).toUpperCase() + m[1].slice(1)
+  return `${family} ${m[2]}${m[3] ? `.${m[3]}` : ''}${m[4] ? ' 1M' : ''}`
+}
+
+// The effort the session is set to for `model`, before a request has said:
+// CLAUDE_CODE_EFFORT_LEVEL, then the model's own setting, then the default.
+async function configuredEffort($: EngineInterface, model: string) {
+  const env = await $.env.get('CLAUDE_CODE_EFFORT_LEVEL')
+  if (env === 'auto' || env === 'unset') return null
+  const fromEnv = asLevel(env)
+  if (fromEnv) return fromEnv
+  const perModel = await $.settings.read({ key: 'modelSettings' })
+  const own = isRecord(perModel) ? (perModel[model] ?? perModel[model.replace(/\[1m\]$/i, '')]) : undefined
+  return (
+    asLevel(isRecord(own) ? own.effortLevel : undefined) ??
+    asLevel(await $.settings.read({ key: 'effortLevel' })) ??
+    null
+  )
+}
 
 const compact = (tokens: number) =>
   tokens >= 1_000_000
@@ -58,6 +97,10 @@ async function measure($: EngineInterface) {
   const usage = await $.session.usage({ breakdown: 'summary' })
   const breakdown = usage.context.breakdown
   if (!breakdown) return
+  const setting = await configuredEffort($, breakdown.model).catch(() => null)
+  // A setting that changed (/effort) is newer than what the last request sent.
+  const before = await read($, reading)
+  if (before !== null && before.setting !== setting) await update($, step, () => null)
   const next: Reading = {
     segments: breakdown.categories
       .filter(c => c.kind !== 'deferred' && c.tokens > 0)
@@ -65,6 +108,8 @@ async function measure($: EngineInterface) {
     used: breakdown.totalTokens,
     max: breakdown.rawMaxTokens,
     percent: breakdown.percentage,
+    model: breakdown.modelLabel ?? pretty(breakdown.model),
+    setting,
   }
   await update($, reading, () => next)
 }
@@ -126,6 +171,40 @@ export const register: Register = on => {
     return result
   }).catch(($, e, next) => next(e))
 
+  // Each request of the main loop says the effort it actually carries, after
+  // CLAUDE_CODE_EFFORT_LEVEL and any downgrade for the model.
+  on('turn.step', async function* ($, e, next) {
+    if (e.agentId === undefined) {
+      try {
+        const now = await read($, step)
+        const effort = e.effort ?? null
+        if ((await read($, isShown)) && now?.effort !== effort) {
+          await update($, step, (): Step => ({ effort }))
+        }
+      } catch {
+        // The meter is never worth a failed request.
+      }
+    }
+    return yield* next(e)
+  })
+
+  // /model: the last request's effort was the old model's.
+  on('classic.PostModelSwitch', async ($, e, next) => {
+    const result = await next(e)
+    await update($, step, () => null).catch(() => undefined)
+    if (await read($, isShown)) await measure($).catch(() => undefined)
+
+    return result
+  }).catch(($, e, next) => next(e))
+
+  // /effort and /config write the settings; show the new effort right away.
+  on('classic.ConfigChange', async ($, e, next) => {
+    const result = await next(e)
+    if (await read($, isShown)) await measure($).catch(() => undefined)
+
+    return result
+  }).catch(($, e, next) => next(e))
+
   // /clear starts the conversation over without a session.start.
   on('classic.SessionStart', async ($, e, next) => {
     const result = await next(e)
@@ -143,7 +222,24 @@ export const register: Register = on => {
     const { Box, Text } = $.ui.resolve(e)
     const tail = `  ${now.percent}%`
     const figures = `  ${compact(now.used)} / ${compact(now.max)}`
-    const room = e.props.bodyColumns - LEAD.length - tail.length - figures.length
+    // The model, then its effort as pips and a word: `Opus 5.5 ••••· xhigh`.
+    const last = await read($, step)
+    const effort = last !== null ? last.effort : now.setting
+    const lit = LEVELS.findIndex(level => level === effort) + 1
+    const engine = [
+      { text: `   ${now.model}`, color: undefined, dim: false },
+      ...(lit > 0
+        ? [
+            { text: ` ${LIT.repeat(lit)}`, color: 'claude', dim: false },
+            { text: UNLIT.repeat(LEVELS.length - lit), color: 'subtle', dim: true },
+          ]
+        : []),
+      ...(effort === null ? [] : [{ text: ` ${effort}`, color: undefined, dim: true }]),
+    ].filter(piece => piece.text !== '')
+    const engineWidth = engine.reduce((sum, piece) => sum + piece.text.length, 0)
+    const spare = e.props.bodyColumns - LEAD.length - tail.length - figures.length
+    const hasEngine = spare - engineWidth >= BAR_MIN_WITH_MODEL
+    const room = spare - (hasEngine ? engineWidth : 0)
     const width = Math.max(10, Math.min(BAR_MAX, room))
     const widths = cells(now.segments, width)
     const used = now.segments.filter(s => s.kind === 'used').sort((a, b) => b.tokens - a.tokens)
@@ -166,6 +262,11 @@ export const register: Register = on => {
             {tail}
           </Text>
           <Text dimColor>{figures}</Text>
+          {(hasEngine ? engine : []).map(piece => (
+            <Text color={piece.color} dimColor={piece.dim}>
+              {piece.text}
+            </Text>
+          ))}
         </Box>
         <Text wrap="wrap">
           <Text>{pad}</Text>
