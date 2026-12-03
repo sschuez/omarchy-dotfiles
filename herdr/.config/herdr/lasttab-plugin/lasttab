@@ -1,0 +1,102 @@
+#!/bin/sh
+# Closing a Herdr tab goes back to the tab you came from, as tmux's
+# kill-window does. Herdr's own choice is the tab next to it: open a tab from
+# tab 1 to peek at something (prefix c), close it (prefix X, prefix x, or exit
+# its shell), and Herdr shows the last tab, not tab 1.
+#
+# Herdr has no "last tab", so this keeps a list: each tab that comes to the
+# front goes to the top of its workspace's list. When the tab at the top has
+# closed, Herdr shows its neighbour, and this then shows the next tab down the
+# list. That takes about 12 ms, so the neighbour can flash for a frame.
+#
+# Usage: lasttab focused  a tab came to the front
+#        lasttab closed   a tab or a pane closed
+#        lasttab reset    forget the list (when Herdr starts)
+#
+# Run by Herdr on the events in herdr-plugin.toml.
+
+herdr=${HERDR_BIN_PATH:-herdr}
+[ -x "$herdr" ] || herdr=herdr # stale path after `herdr update`, see navigate-plugin
+# One list per Herdr session, since every session numbers its tabs from 1.
+# Lines of "workspace tab", most recently in front first.
+list=${HERDR_PLUGIN_STATE_DIR:?}/tabs-$(printf %s "$HERDR_SOCKET_PATH" | cksum | cut -d' ' -f1)
+
+# The event's workspace and tab, taken from the event: once a pane has closed,
+# Herdr no longer sets HERDR_TAB_ID, and it can hold whatever the Herdr server
+# was started with.
+event() {
+	read -r workspace tab <<-EOT
+		$(printf '%s' "$HERDR_PLUGIN_EVENT_JSON" |
+			jq -r '.data | "\(.workspace_id // "-") \(.tab_id // "-")"' 2>/dev/null)
+	EOT
+}
+
+# The workspace's tab in front, and whether the workspace is (true/false).
+workspace_info() {
+	read -r front looking <<-EOT
+		$("$herdr" workspace get "$workspace" 2>/dev/null |
+			jq -r '.result.workspace | "\(.active_tab_id) \(.focused)"' 2>/dev/null)
+	EOT
+}
+
+# Runs that overlap take turns at the list (no flock on macOS: they don't).
+lock() {
+	exec 9>>"$list.lock"
+	command -v flock >/dev/null && flock 9
+}
+
+case $1 in
+focused)
+	event
+	[ "$tab" != - ] || exit 0
+	lock
+	# Only a tab that is still in front: "closed" below may have brought
+	# another one forward since.
+	workspace_info
+	[ "$front" = "$tab" ] || exit 0
+	# When the tab in front closes, Herdr brings its neighbour forward and
+	# reports that too. That's not a tab you went to, so while the top of the
+	# list is a tab that has closed, leave the list to "closed".
+	top=$(awk -v w="$workspace" '$1 == w { print $2; exit }' "$list" 2>/dev/null)
+	if [ -n "$top" ] && [ "$top" != "$tab" ]; then
+		"$herdr" tab get "$top" >/dev/null 2>&1 || exit 0
+	fi
+	{
+		printf '%s %s\n' "$workspace" "$tab"
+		awk -v t="$tab" '$2 != t' "$list" 2>/dev/null | head -n 99
+	} >"$list.new" && mv -f "$list.new" "$list"
+	;;
+closed)
+	event
+	[ "$workspace" != - ] && [ -f "$list" ] || exit 0
+	lock
+	workspace_info
+	# The workspace's tabs that are still open (none once it has closed).
+	open=" $([ -n "$front" ] && "$herdr" tab list --workspace "$workspace" 2>/dev/null |
+		jq -r '[.result.tabs[].tab_id] | join(" ")' 2>/dev/null) "
+
+	# Drop the closed tabs from the list. If the one at the top has closed,
+	# the way back is the first tab below it that is still open.
+	: >"$list.new"
+	back=$(awk -v w="$workspace" -v open="$open" -v new="$list.new" '
+		$1 != w || index(open, " " $2 " ") { print > new }
+		$1 == w { n++; t[n] = $2; gone[n] = !index(open, " " $2 " ") }
+		END {
+			if (!gone[1]) exit
+			for (i = 2; i <= n; i++) if (!gone[i]) { print t[i]; exit }
+		}' "$list")
+	mv -f "$list.new" "$list"
+
+	# Only while you're looking at the workspace: a tab that closed while you
+	# were somewhere else changes nothing.
+	[ "$looking" = true ] && [ -n "$back" ] && [ "$back" != "$front" ] || exit 0
+	"$herdr" tab focus "$back" >/dev/null 2>&1
+	;;
+reset)
+	rm -f "$list"
+	;;
+*)
+	echo "usage: lasttab focused|closed|reset" >&2
+	exit 2
+	;;
+esac

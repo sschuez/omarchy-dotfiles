@@ -1,0 +1,32 @@
+# Closing a Herdr tab goes back to the tab you came from, as tmux's
+# kill-window does, not to the tab next to it. See ./lasttab.
+# Linked with: herdr plugin link ~/.config/herdr/lasttab-plugin
+id = "stephen.lasttab"
+name = "Last tab"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Closing a tab goes back to the tab you came from"
+platforms = ["linux", "macos"]
+
+# Herdr started: its tab ids start over, so the list does too.
+[[startup]]
+command = ["./lasttab", "reset"]
+
+[[events]]
+on = "tab.focused"
+command = ["./lasttab", "focused"]
+
+# A tab closes in one of three ways, and Herdr reports each differently:
+# closed as a tab (prefix X), its last pane closed (prefix x), or its last
+# pane's shell exited (exit, Ctrl+D). Only the first says which tab it was.
+[[events]]
+on = "tab.closed"
+command = ["./lasttab", "closed"]
+
+[[events]]
+on = "pane.closed"
+command = ["./lasttab", "closed"]
+
+[[events]]
+on = "pane.exited"
+command = ["./lasttab", "closed"]
