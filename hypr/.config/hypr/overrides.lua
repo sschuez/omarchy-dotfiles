@@ -132,15 +132,43 @@ o.rebind("SUPER + CTRL + TAB", "Former workspace", function()
 	end
 end)
 
+-- From a full-width window (Super+Alt+F), a Super+arrow ends full width and
+-- moves on to the window next to it, which was hidden behind. Hyprland skips
+-- windows under a full-width one, so the arrow did nothing, or went to the
+-- next screen. Otherwise the arrow goes where it would without full width,
+-- wrapping around at the screen's edge. When it goes to another screen
+-- instead, or nowhere, the window gets its full width back.
+-- Full width only: Super+F's full screen is left alone.
+local FULL_WIDTH = 1 -- window.fullscreen: 1 maximized, 2 fullscreen, 3 both
+local function focus_from_full_width(direction)
+	local window = hl.get_active_window()
+	local others = window and window.workspace and #hl.get_workspace_windows(window.workspace.id) > 1
+	if not (others and window.fullscreen == FULL_WIDTH) then
+		hl.dispatch(hl.dsp.focus({ direction = direction }))
+		return
+	end
+
+	hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = window }))
+	hl.dispatch(hl.dsp.focus({ direction = direction }))
+	local focused = hl.get_active_window()
+	local moved_on = focused
+		and focused.address ~= window.address
+		and focused.workspace
+		and focused.workspace.id == window.workspace.id
+	if not moved_on then
+		hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = window }))
+	end
+end
+
 -- Omarchy binds Super+arrows to move focus, so the arrows never reach the
 -- switcher. While a switch is under way they step through it instead;
--- otherwise they keep Omarchy's focus behaviour.
+-- otherwise they keep Omarchy's focus behaviour, plus the full-width step above.
 local function arrow(direction, step)
 	return function()
 		if switching then
 			hl.dispatch(hl.dsp.global("window-overview:switch-" .. step))
 		else
-			hl.dispatch(hl.dsp.focus({ direction = direction }))
+			focus_from_full_width(direction)
 		end
 	end
 end
