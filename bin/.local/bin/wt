@@ -145,7 +145,7 @@ write_env() {
     echo ""
     echo "# Worktree $name (slot $slot), set by wt"
     echo "$vars"
-  } >"$wt/.env.wt" && mv "$wt/.env.wt" "$wt/.env"
+  } >"$wt/.env.wt" && chmod 600 "$wt/.env.wt" && mv "$wt/.env.wt" "$wt/.env" # it holds keys
   log "$(echo "$vars" | tr '\n' ' ')"
 }
 
