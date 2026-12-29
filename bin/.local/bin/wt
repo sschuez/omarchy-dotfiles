@@ -233,7 +233,7 @@ stop_servers() {
   done
   for pid in $(listening_pids); do
     case "$ancestors" in *" $pid "*) continue ;; esac
-    cwd=$(process_cwd "$pid")
+    cwd=$(process_cwd "$pid") || continue # gone already, stopped along with another server
     case "$cwd" in "$wt" | "$wt"/*)
       log "stopping server $pid: $(ps -o command= -p "$pid" | cut -c1-60)"
       kill -TERM "$pid" 2>/dev/null && stopped="$stopped $pid" ;;
