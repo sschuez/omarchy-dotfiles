@@ -26,7 +26,8 @@
 #                         reads them (Rails on a shared host Postgres)
 #
 # Removal runs `docker compose down` for that project (volumes and images too),
-# drops host Postgres databases named <project>_*, stops servers still running
+# drops host Postgres databases named <project>_* (never those of another
+# worktree, such as <name>-ii beside <name>), stops servers still running
 # from the worktree, removes it, and deletes its branch if merged.
 #
 # Gitignored files to copy come from .worktreeinclude (.gitignore syntax, the
@@ -185,11 +186,22 @@ find_psql() {
   [ -n "$container" ] && PSQL=(docker exec "$container" psql)
 }
 
+# The projects of the repo's other worktrees whose name starts with this one's.
+longer_projects() {
+  local wt other
+  while IFS= read -r wt; do
+    other=$(project_name "$1" "$(basename "$wt")")
+    case "$other" in "$2"_*) echo "$other" ;; esac
+  done < <(linked_worktrees "$1")
+}
+
 # Databases this worktree created on a host Postgres (Rails host runs make
 # <project>_development, _test, _test_0.., _cache, ...). Only the unique
-# <repo>_<worktree>_ prefix matches, never the main checkout's databases.
+# <repo>_<worktree>_ prefix matches, never the main checkout's databases. The
+# prefix of minor-fixes matches minor-fixes-ii too, so what belongs to another
+# worktree that still exists is kept.
 teardown_postgres() {
-  local wt=$1 project=$2 port user db pg_user="" found=""
+  local main=$1 wt=$2 project=$3 port user db other others pg_user="" found=""
   port=$(env_value POSTGRES_PORT "$wt/.env")
   port=${port:-5432}
   find_psql "$port" || { log "no psql for the Postgres on port $port; check it for ${project}_* databases by hand"; return 0; }
@@ -201,9 +213,13 @@ teardown_postgres() {
   done
   [ -n "$found" ] || { log "cannot connect to the Postgres on port $port; check it for ${project}_* databases by hand"; return 0; }
   pg() { "${PSQL[@]}" ${pg_user:+-U "$pg_user"} -d postgres -X -q "$@"; }
+  others=$(longer_projects "$main" "$project")
   pg -tAc "SELECT datname FROM pg_database WHERE starts_with(datname, '${project}_')" 2>/dev/null |
     while read -r db; do
       case "$db" in "${project}"_*[a-z0-9]) ;; *) continue ;; esac
+      for other in $others; do
+        case "$db" in "${other}"_*) log "keeping database $db (worktree project $other)"; continue 2 ;; esac
+      done
       log "dropping database $db"
       pg -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE)" >&2 2>&1 || true
     done
@@ -250,6 +266,10 @@ cmd_new() {
   local name=${1:-} base=${2:-${WORKTREE_BASE:-}} main wt slot
   [ -n "$name" ] || die "usage: wt new <name> [base]"
   name=$(echo "$name" | tr -c 'A-Za-z0-9._\n-' '-')
+  # <repo>_development_* and <repo>_test_* are the main checkout's own databases.
+  case "$(echo "$name" | tr '[:upper:]' '[:lower:]')" in
+  development | test | production) die "a worktree cannot be named $name: its databases would share the main checkout's names" ;;
+  esac
   main=$(main_dir "${WT_FROM:-.}")
   wt=$(worktree_named "$main" "$name")
   base=${base:-$(git -C "$main" branch --show-current)}
@@ -298,7 +318,7 @@ cmd_rm() {
   # Only a project name wt generated for this worktree is torn down.
   if [ -n "$project" ] && [ "$project" = "$(project_name "$main" "$name")" ]; then
     teardown_docker "$wt" "$project"
-    teardown_postgres "$wt" "$project"
+    teardown_postgres "$main" "$wt" "$project"
   fi
   stop_servers "$wt"
 
@@ -347,5 +367,5 @@ new) shift; cmd_new "$@" ;;
 rm) shift; cmd_rm "$@" ;;
 ls) cmd_ls ;;
 hook) shift; cmd_hook "$@" ;;
-*) sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+*) sed -n '2,36p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac
